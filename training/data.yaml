@@ -1,0 +1,18 @@
+train: images/train
+val: images/val
+test: images/test
+names:
+  0: nmos
+  1: pmos
+  2: npn
+  3: pnp
+  4: resistor
+  5: capacitor
+  6: inductor
+  7: voltage-source
+  8: current-source
+  9: diode
+  10: opamp
+  11: ground
+  12: vdd-port
+  13: crossover

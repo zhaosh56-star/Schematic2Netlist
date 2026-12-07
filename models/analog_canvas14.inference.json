@@ -1,0 +1,19 @@
+{
+ "tiled": true,
+ "imgsz": 640,
+ "confidence": 0.7,
+ "box_style": "canvas-body-v1",
+ "inductor_styles": [
+  "inductor",
+  "inductor-compact"
+ ],
+ "weights_sha256": "48e7688a96ddb0165b06882b5c200d88400bcb77269e57929f13974ae4f3e4f5",
+ "dataset_sha256": "b06097f56e668b15993f292460c8768a6e191a1a89cec52838c3ebdf92387035",
+ "calibration": "Analog Canvas validation macro F1 at IoU 0.50",
+ "symbol_conflict_iou": 0.65,
+ "capacitor_review": {
+  "proposal_floor": 0.4,
+  "min_correlation": 0.9,
+  "geometry_correlation": 0.6
+ }
+}

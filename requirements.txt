@@ -1,0 +1,16 @@
+# Runtime for Python 3.12. Install the YOLO package as shown in the README
+# so OpenCV's contrib wheel is the only provider of cv2.
+numpy>=1.26,<3
+scipy>=1.11,<2
+opencv-contrib-python-headless>=4.10,<6
+networkx>=3.2,<4
+igraph==0.11.9
+torch==2.5.1
+torchvision==0.20.1
+matplotlib>=3.3
+pillow>=7.1.2
+pyyaml>=5.3.1
+requests>=2.23
+psutil
+polars
+ultralytics-thop>=2.0.18

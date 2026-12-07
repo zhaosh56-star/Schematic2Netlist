@@ -1,0 +1,15 @@
+﻿cohort,size,pages,baseline,candidate,gained,lost
+native,all,313,296,313,17,0
+native,dense,53,47,53,6,0
+native,large,86,81,86,5,0
+native,medium,114,109,114,5,0
+native,small,60,59,60,1,0
+blind,all,623,596,619,23,0
+blind,dense,1,1,1,0,0
+blind,large,116,106,115,9,0
+blind,medium,415,399,413,14,0
+blind,small,91,90,90,0,0
+legacy,all,102,98,102,4,0
+legacy,large,34,31,34,3,0
+legacy,medium,34,34,34,0,0
+legacy,small,34,33,34,1,0

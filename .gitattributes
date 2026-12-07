@@ -1,0 +1,9 @@
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.cir text eol=lf
+*.png binary
+*.pt binary
+*.npz binary
+/models/analog_canvas14.inference.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
+/reports/netlist-20261206/*.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol

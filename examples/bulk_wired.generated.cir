@@ -1,0 +1,21 @@
+* PNG schematic extraction - structural SPICE subcircuit calls
+* Models describe the exported pin interfaces. Numeric values are not recovered.
+.subckt extracted N1 N13 N14 N15 N11 N12
+XM1 N2 N3 N1 N1 PMOS4
+XM2 N3 N3 N2 N2 PMOS4
+XM3 N4 N5 N2 N2 PMOS4
+XM4 N6 N6 N1 N1 PMOS4
+XM5 N7 N6 N2 N4 PMOS4
+XM6 N8 N9 N1 N1 PMOS4
+XM7 N5 N5 N4 N4 PMOS4
+XM8 N9 N5 N7 N7 PMOS4
+XM9 N1 N8 N10 N10 NMOS4
+XM10 N6 N9 N11 N11 NMOS4
+XM11 N8 N9 N12 N12 NMOS4
+XM12 N3 N9 N13 N13 NMOS4
+XM13 N5 N9 N14 N14 NMOS4
+XM14 N9 N9 N15 N15 NMOS4
+.ends extracted
+
+* PMOS4 (D G S B)
+* NMOS4 (D G S B)
