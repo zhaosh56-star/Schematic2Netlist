@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 
-from schematic2netlist.circuit import extract, spice
+from schematic2netlist.circuit import assemble, extract, spice
 from schematic2netlist.compare import compare, reference_devices
 from schematic2netlist.detect import detect
 from schematic2netlist.raster import foreground, read_png, save_png, stroke_width
@@ -281,20 +281,22 @@ class WireTests(unittest.TestCase):
             self.assertTrue((wires[60:72, 60:74] == 255).all())
             self.assertEqual(wires[25, 49], 255)
 
-    def test_identical_ground_symbols_and_labels_stay_separate(self):
+    def test_disconnected_supply_symbols_merge_by_polarity_and_signal_ports_stay_separate(
+        self,
+    ):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
-            img = np.full((70, 160), 255, np.uint8)
+            img = np.full((70, 430), 255, np.uint8)
             detections = []
-            for n, x in enumerate([30, 100]):
+            kinds = ["ground", "ground", "vdd-port", "vdd-port", "port", "port"]
+            for n, kind in enumerate(kinds):
+                x = 30 + 70 * n
                 cv2.line(img, (x, 10), (x, 40), 0, 2)
                 cv2.rectangle(img, (x - 6, 40), (x + 6, 46), 0, -1)
-                cv2.putText(
-                    img, "GND", (x + 8, 55), cv2.FONT_HERSHEY_SIMPLEX, 0.35, 0, 1
-                )
+                cv2.putText(img, "A", (x + 8, 55), cv2.FONT_HERSHEY_SIMPLEX, 0.35, 0, 1)
                 detections.append(
                     {
-                        "kind": "ground",
+                        "kind": kind,
                         "id": f"G{n}",
                         "bbox": [x - 6, 40, x + 6, 46],
                         "pins": {"0": {"xy": [x, 40], "direction": [0, -1]}},
@@ -302,12 +304,49 @@ class WireTests(unittest.TestCase):
                 )
             save_png(path / "input.png", img)
             (path / "pred.json").write_text(
-                json.dumps({"image_size": [160, 70], "detections": detections})
+                json.dumps({"image_size": [430, 70], "detections": detections})
             )
             report = extract(
                 path / "input.png", path / "out", detections=path / "pred.json"
             )
-            self.assertEqual(len(report["nets"]), 2)
+            nets = [d["pins"][0]["net"] for d in report["components"]]
+            self.assertEqual(nets[:4], ["VSS", "VSS", "VEE", "VEE"])
+            self.assertEqual(len(set(nets)), 4)
+            self.assertEqual(set(report["ports"]), set(nets))
+
+    def test_physical_supply_short_propagates_to_other_markers_and_implicit_bulks(self):
+        devices, terminals, roots = [], {}, {}
+        for ident, kind, connections in (
+            ("G1", "ground", {"0": 1}),
+            ("V1", "vdd-port", {"P": 1}),
+            ("V2", "vdd-port", {"P": 2}),
+            ("M1", "pmos", {"D": 3, "G": 4, "S": 5}),
+        ):
+            pins = []
+            for name, root in connections.items():
+                pins.append(SimpleNamespace(name=name, xy=(0, 0), direction=(0, 1)))
+                terminals[ident, name] = root
+                roots[root] = root
+            devices.append(
+                SimpleNamespace(
+                    id=ident,
+                    kind=kind,
+                    pins=pins,
+                    bbox=(0, 0, 10, 10),
+                    ambiguous_ds=False,
+                    rotation=0,
+                    mirror_x=False,
+                    score=1,
+                )
+            )
+        report, names = assemble(devices, roots, terminals, [], [])
+        self.assertEqual(names[1], names[2])
+        self.assertEqual(report["ports"], [names[1]])
+        self.assertIn({"code": "shorted_supply_markers"}, report["warnings"])
+        mos = next(d for d in report["components"] if d["id"] == "M1")
+        self.assertEqual(mos["bulk_connection"]["net"], names[1])
+        del mos["bulk_connection"]
+        self.assertIn(f" {names[1]} PMOS4", spice(report))
 
     def test_empty_png_and_wrong_container(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -458,7 +497,7 @@ class DetectorTests(unittest.TestCase):
 
     def test_mos_bulk_export_from_raster(self):
         cases = {
-            "three_pins": "implicit_to_source",
+            "three_pins": "implicit_to_supply",
             "bare_tip": "open_to_source",
             "gap": "open_to_source",
             "wire_to_port": "wired",
@@ -479,7 +518,13 @@ class DetectorTests(unittest.TestCase):
                     exported = reference_devices(folder / "circuit.cir")
                     pins = {p["name"]: p["net"] for p in exported[0]["pins"]}
                     self.assertEqual(list(pins), ["D", "G", "S", "B"])
-                    want = physical["B"] if expected == "wired" else physical["S"]
+                    if mode == "three_pins":
+                        want = "VSS" if kind == "nmos" else "VDD"
+                        self.assertIn(want, report["ports"])
+                        self.assertIn(want, report["nets"])
+                        self.assertNotEqual(pins["S"], want.lower())
+                    else:
+                        want = physical["B"] if expected == "wired" else physical["S"]
                     self.assertEqual(
                         mos["bulk_connection"], {"net": want, "basis": expected}
                     )
@@ -499,6 +544,11 @@ class DetectorTests(unittest.TestCase):
                     expected_nodes = [pins[n].upper() for n in ("D", "G", "S", "B")]
                     line = " ".join(["XM1", *expected_nodes, kind.upper() + "4"])
                     self.assertIn(line, spice(report))
+                    if mode == "three_pins":
+                        self.assertIn(
+                            ".subckt extracted " + want + "\n",
+                            spice({**report, "ports": []}),
+                        )
 
     def test_boxes_only_preserve_topology_in_all_eight_poses(self):
         gray = read_png(EXAMPLES / "differential_pair.png")
@@ -627,11 +677,24 @@ class DetectorTests(unittest.TestCase):
                             "same_visible_connectivity"
                         ]
                     )
-                    self.assertFalse(
-                        compare(report["components"], ref, False)[
-                            "same_visible_connectivity"
-                        ]
+                    self.assertTrue(
+                        compare(report["components"], ref)["same_visible_connectivity"]
                     )
+                    if name == "active_load":
+                        # The power name is printed beside the wire without a port symbol.
+                        self.assertTrue(
+                            any(
+                                s["name"] == "VDD" and s["marker"] is None
+                                for s in report["supply_labels"]
+                            )
+                        )
+                        for mos in (
+                            d for d in report["components"] if d["kind"] == "pmos"
+                        ):
+                            source = next(
+                                p["net"] for p in mos["pins"] if p["name"] == "S"
+                            )
+                            self.assertEqual(source, mos["bulk_connection"]["net"])
                     # Deliberately short drain to gate: changing a partition must fail.
                     mos = next(d for d in report["components"] if d["kind"] == "nmos")
                     mos["pins"][0]["net"] = mos["pins"][1]["net"]

@@ -18,6 +18,13 @@ from .raster import (
     save_png,
     stroke_width,
 )
+from .supplies import (
+    DEFAULT_NETLIST_PROFILE,
+    MOS_BULK_SUPPLY,
+    bind_power_words,
+    hidden_mos_supplies,
+    resolve_supplies,
+)
 from .symbols import assign_ids
 from .wires import (
     attach_pins,
@@ -33,8 +40,8 @@ MARKERS = {"port", "port-filled", "vdd-port", "ground"}
 PIN_ORDER = {
     "nmos": ["D", "G", "S", "B"],
     "pmos": ["D", "G", "S", "B"],
-    "npn": ["C", "B", "E"],
-    "pnp": ["C", "B", "E"],
+    "npn": ["C", "B", "E", "SUB"],
+    "pnp": ["C", "B", "E", "SUB"],
     "opamp": ["IN+", "IN-", "OUT", "VDD", "VSS"],
     "diode": ["A", "K"],
     "current-source": ["+", "-"],
@@ -45,22 +52,29 @@ PIN_ORDER = {
 }
 
 
-def mos_bulk_connection(component, open_bulk):
+def mos_bulk_connection(component, open_bulk, supply_nets=None):
     if component["kind"] not in ("nmos", "pmos"):
         return None
     nets = {p["name"]: p["net"] for p in component["pins"]}
     if not {"D", "G", "S"} <= nets.keys():
         return None
     if "B" not in nets:
-        return {"net": nets["S"], "basis": "implicit_to_source"}
+        rail = MOS_BULK_SUPPLY[component["kind"]]
+        net = supply_nets[rail] if supply_nets is not None else rail
+        return {"net": net, "basis": "implicit_to_supply"}
     if open_bulk:
         return {"net": nets["S"], "basis": "open_to_source"}
     return {"net": nets["B"], "basis": "wired"}
 
 
 def netlist_pins(component, open_bulk=False):
-    """Resolve the electrical MOS interface while retaining the observed pin geometry."""
+    """Resolve the electrical interface while retaining observed pin geometry."""
     pins = component["pins"]
+    if defaults := component.get("implicit_pins"):
+        by_name = {p["name"]: p for p in pins}
+        for name, net in defaults.items():
+            by_name.setdefault(name, {"name": name, "net": net})
+        return [by_name[n] for n in PIN_ORDER[component["kind"]] if n in by_name]
     bulk = component.get("bulk_connection") or mos_bulk_connection(component, open_bulk)
     if bulk is None:
         return pins
@@ -95,11 +109,42 @@ def share_coincident_terminals(devices, terminals, notes):
             )
 
 
-def assemble(devices, roots, terminals, events, notes):
-    names = {}
+def assemble(
+    devices,
+    roots,
+    terminals,
+    events,
+    notes,
+    supply_labels=(),
+    *,
+    netlist_profile=DEFAULT_NETLIST_PROFILE,
+    bulk_nets=None,
+):
+    names, supply_nets, model_pins, supply_warnings = resolve_supplies(
+        devices, roots, terminals, supply_labels, netlist_profile=netlist_profile
+    )
+    notes.extend(supply_warnings)
+    hidden_kinds = {
+        d.kind
+        for d in devices
+        if d.kind in MOS_BULK_SUPPLY and all(p.name != "B" for p in d.pins)
+    }
+    body_nets, body_warnings = hidden_mos_supplies(
+        netlist_profile,
+        supply_nets,
+        names,
+        supply_labels,
+        hidden_kinds,
+        bulk_nets or {},
+    )
+    notes.extend(body_warnings)
+    reserved = {body_nets[MOS_BULK_SUPPLY[kind]].upper() for kind in hidden_kinds}
+    excluded_ports = {
+        w["component"] for w in supply_warnings if w["code"] == "power_marker_over_gate"
+    }
     nets = defaultdict(list)
     components = []
-    ports = []
+    ports = list(dict.fromkeys(names[root] for root, _ in supply_labels))
     serial = 1
     open_bulks = open_bulk_ids(notes)
     for d in sorted(devices, key=lambda item: (item.bbox[1], item.bbox[0], item.id)):
@@ -113,6 +158,8 @@ def assemble(devices, roots, terminals, events, notes):
         for p in sorted(d.pins, key=lambda p: order.index(p.name)):
             root = roots[terminals[d.id, p.name]]
             if root not in names:
+                while f"N{serial}" in reserved:
+                    serial += 1
                 names[root] = f"N{serial}"
                 serial += 1
             net = names[root]
@@ -125,7 +172,7 @@ def assemble(devices, roots, terminals, events, notes):
                     "net": net,
                 }
             )
-            if d.kind in MARKERS and net not in ports:
+            if d.kind in MARKERS and d.id not in excluded_ports and net not in ports:
                 ports.append(net)
         if d.ambiguous_ds:
             pin_nets = {p["name"]: p["net"] for p in pins}
@@ -146,9 +193,23 @@ def assemble(devices, roots, terminals, events, notes):
             "score": d.score,
             "pins": pins,
         }
-        bulk = mos_bulk_connection(component, d.id in open_bulks)
+        bulk = mos_bulk_connection(component, d.id in open_bulks, body_nets)
         if bulk is not None:
             component["bulk_connection"] = bulk
+            if bulk["basis"] == "implicit_to_supply":
+                nets.setdefault(bulk["net"], [])
+                if bulk["net"] not in ports:
+                    ports.append(bulk["net"])
+        if d.kind in model_pins:
+            expected = model_pins[d.kind]
+            visible = {p["name"] for p in pins}
+            missing = {pin: net for pin, net in expected.items() if pin not in visible}
+            if missing:
+                component["implicit_pins"] = missing
+                for net in missing.values():
+                    nets.setdefault(net, [])
+                    if net not in ports:
+                        ports.append(net)
         components.append(component)
     active_events = []
     for event in events:
@@ -170,6 +231,13 @@ def assemble(devices, roots, terminals, events, notes):
         "components": components,
         "nets": dict(nets),
         "ports": ports,
+        "netlist_profile": netlist_profile,
+        "supply_nets": supply_nets,
+        "mos_body_nets": body_nets,
+        "bulk_net_overrides": dict(bulk_nets or {}),
+        "supply_labels": [
+            {**label, "net": names[root]} for root, label in supply_labels
+        ],
         "junctions": active_events,
         "warnings": notes,
     }, names
@@ -179,8 +247,8 @@ def spice(report):
     lines = [
         "* PNG schematic extraction - structural SPICE subcircuit calls",
         "* Models describe the exported pin interfaces. Numeric values are not recovered.",
-        ".subckt extracted" + "".join(" " + p for p in report["ports"]),
     ]
+    ports = list(report["ports"])
     signatures = {}
     open_bulks = open_bulk_ids(report.get("warnings", []))
     alternatives = {
@@ -191,9 +259,24 @@ def spice(report):
     for d in report["components"]:
         if d["kind"] in MARKERS:
             continue
-        pins = netlist_pins(d, d["id"] in open_bulks)
+        bulk = d.get("bulk_connection")
+        if d["kind"] in MOS_BULK_SUPPLY and bulk is None:
+            bulk = mos_bulk_connection(
+                d,
+                d["id"] in open_bulks,
+                report.get("mos_body_nets", report.get("supply_nets")),
+            )
+            d = {**d, "bulk_connection": bulk}
+        pins = netlist_pins(d)
+        for net in d.get("implicit_pins", {}).values():
+            if net not in ports:
+                ports.append(net)
+        if bulk and bulk["basis"] == "implicit_to_supply" and bulk["net"] not in ports:
+            ports.append(bulk["net"])
         model = re.sub(r"[^a-zA-Z0-9_]", "_", d["kind"]).upper()
-        if d["kind"] in ("nmos", "pmos", "opamp"):
+        if d["kind"] in ("nmos", "pmos", "opamp") or (
+            d["kind"] in ("npn", "pnp") and len(pins) == 4
+        ):
             model += str(len(pins))
         order = tuple(p["name"] for p in pins)
         if model in signatures and signatures[model] != order:
@@ -201,15 +284,17 @@ def spice(report):
         signatures[model] = order
         if d["id"] in alternatives:
             other = alternatives[d["id"]]
-            bulk = d.get("bulk_connection")
             alternative_bulk = (
-                f" B={other['S']}" if bulk and bulk["basis"] != "wired" else ""
+                f" B={other['S']}"
+                if bulk and bulk["basis"] in ("open_to_source", "implicit_to_source")
+                else ""
             )
             lines.append(
                 f"* {d['id']} D/S unresolved from symmetric glyph. "
                 f"Alternative D={other['D']} S={other['S']}{alternative_bulk}."
             )
         lines.append(" ".join(["X" + d["id"], *(p["net"] for p in pins), model]))
+    lines.insert(2, ".subckt extracted" + "".join(" " + p for p in ports))
     lines += [".ends extracted", ""]
     lines.extend(
         "* " + model + " (" + " ".join(pins) + ")" for model, pins in signatures.items()
@@ -293,6 +378,8 @@ def extract(
     kinds=None,
     yolo_conf=None,
     dashed_wires=True,
+    netlist_profile=DEFAULT_NETLIST_PROFILE,
+    bulk_nets=None,
 ):
     path, out = Path(path), Path(out)
     gray = read_png(path)
@@ -331,7 +418,19 @@ def extract(
     bridge_gaps(skeleton, degree, fragments, graph, body, width, events, marks)
     terminals, roots, notes = attach_pins(devices, fragments, graph, width, ink, events)
     share_coincident_terminals(devices, terminals, notes)
-    report, names = assemble(devices, roots, terminals, events, notes)
+    supply_labels = bind_power_words(
+        contrast, ink, width, devices, fragments, roots, terminals
+    )
+    report, names = assemble(
+        devices,
+        roots,
+        terminals,
+        events,
+        notes,
+        supply_labels,
+        netlist_profile=netlist_profile,
+        bulk_nets=bulk_nets,
+    )
     for box in blocks:
         report["warnings"].append({"code": "opaque_function_block", "bbox": box})
     report.update(

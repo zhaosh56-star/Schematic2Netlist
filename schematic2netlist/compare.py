@@ -65,6 +65,8 @@ def reference_devices(path, subckt=None):
                 raise ValueError(f"Unknown MOS polarity in reference: {line}")
         elif prefix == "q":
             kind, nodes = _model(tokens[4]), tokens[1:4]
+            if kind not in ("npn", "pnp") and len(tokens) > 5:
+                kind, nodes = _model(tokens[5]), tokens[1:5]
         elif prefix == "x":
             head = []
             for t in tokens[1:]:
@@ -77,7 +79,7 @@ def reference_devices(path, subckt=None):
         order = PIN_ORDER.get(kind)
         if order is None or not (
             len(nodes) == len(order)
-            or (kind in ("nmos", "pmos", "opamp") and len(nodes) == 3)
+            or (kind in ("nmos", "pmos", "npn", "pnp", "opamp") and len(nodes) == 3)
         ):
             raise ValueError(f"Unknown pin interface in reference: {line}")
         result.append(
@@ -129,7 +131,9 @@ def compare(actual, reference, visible_mos3=False):
         # Extraction reports carry the electrical bulk choice alongside the
         # physical pins. A parsed SPICE file already lists its actual interface.
         actual = [
-            {**d, "pins": netlist_pins(d)} if "bulk_connection" in d else d
+            {**d, "pins": netlist_pins(d)}
+            if "bulk_connection" in d or "implicit_pins" in d
+            else d
             for d in actual
         ]
     a, b = _graph(actual, set()), _graph(reference, omit)

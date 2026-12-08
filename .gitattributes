@@ -7,3 +7,4 @@
 *.npz binary
 /models/analog_canvas14.inference.json -text whitespace=trailing-space,space-before-tab,cr-at-eol
 /reports/netlist-20261206/*.csv -text whitespace=trailing-space,space-before-tab,cr-at-eol
+/reports/solid-power-stem-20261208/dmwa7gqwqr/*.cir -text whitespace=cr-at-eol

@@ -1,0 +1,29 @@
+{
+ "solid600": {
+  "count": 600,
+  "before": 514,
+  "after": 517,
+  "visible_before": 525,
+  "visible_after": 525,
+  "gained": 3,
+  "lost": 0
+ },
+ "solid-holdout": {
+  "count": 153,
+  "before": 132,
+  "after": 132,
+  "visible_before": 134,
+  "visible_after": 134,
+  "gained": 0,
+  "lost": 0
+ },
+ "solid-explicit-bodies": {
+  "count": 6,
+  "before": 6,
+  "after": 6,
+  "visible_before": 6,
+  "visible_after": 6,
+  "gained": 0,
+  "lost": 0
+ }
+}

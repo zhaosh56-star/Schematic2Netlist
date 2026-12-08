@@ -1,0 +1,28 @@
+{
+ "input_sha256": "62cdcb1f5d3b0ff44f90a0b5050c1b738274392dcd9f8fd75527d270a3b9857c",
+ "netlist_profile": "abstract",
+ "dashed_wires": false,
+ "model_sha256": "48e7688a96ddb0165b06882b5c200d88400bcb77269e57929f13974ae4f3e4f5",
+ "profile_sha256": "706703e2a1e23e27249704b55548efa81f2f35032a9c6d8e78ed97e32dcf15cf",
+ "device": "NVIDIA GeForce RTX 3060 Laptop GPU",
+ "torch": "2.5.1+cu118",
+ "ultralytics": "8.3.228",
+ "production_sha256": {
+  "__init__.py": "72e65c45561ce8b47efc3b3b0d2b7e2aa25e0c1edc6ec524dcf52204e90dc749",
+  "__main__.py": "ddfc79aa23a6d03466c3791f3de9888d54f48137b1fbe8fa661bfca239ac45fb",
+  "circuit.py": "a217b6bfeb37036c2757230b88b496699ca64c35b3c82241e4993a3ed0533c01",
+  "classes.py": "e5240742112460e122cdeac8908660a9de82c5f145ceaad3b406a38804fb93a3",
+  "compare.py": "432477713e4b71415ab37f21735c63354cf8e9c4e725ab5f2d8b5f9138728b80",
+  "detect.py": "5d4f49c2926dde6b48132136042034531267ad31bf2d8409068bfa65e1a51992",
+  "multiplicity.py": "54fee42fe6118c46b891f230700a400bb285d426d0a26612364bf7999453c82b",
+  "raster.py": "072b5015ddccb1273ebda1b9197abee7759f85317b5dc4ff647f04bcd5c79844",
+  "supplies.py": "65a8e3731048f8f00cb1521f11eca924de9d3953f7e1cd5e8d14f08581ac9ad6",
+  "symbols.py": "71ec0e5f5a0c84df4b03e02582a525af4d8dd68cacd23f5a34f3a02b8a631b91",
+  "wires.py": "1d0e9bfa713c2db16338b5c359b8d06f3f3269e2046ce0e84a35d18963610f90",
+  "yolo.py": "eb7a397417493d2ddd1d1044dd1bde5512c4cb4ea5763cc770dc052adc1e4587"
+ },
+ "counts": {
+  "ok": 600
+ },
+ "seconds": 204.83
+}

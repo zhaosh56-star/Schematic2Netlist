@@ -117,6 +117,49 @@ def source_axis_score(fit, contrast):
     return score - 0.10 * (1 - min(support))
 
 
+def supply_stem_pixels(fit, contrast):
+    """Sample longitudinal tracks inside the fitted supply stem, away from its bus and cap."""
+    _, pose, x, y, fx, fy, _ = fit
+    dev = pose.place("", x, y, fx, fy)
+    pin = dev.pins[0]
+    axis = np.asarray(pin.direction)
+    normal = np.array([-axis[1], axis[0]])
+    extent = np.dot(np.abs(axis), np.subtract(dev.bbox[2:], dev.bbox[:2]))
+    cap_edge = np.asarray(pin.xy) - extent * axis
+    unit = pose.ppu * np.linalg.norm(normal * (fx, fy))
+    steps = np.arange(math.ceil(0.12 * pin.lead), math.floor(0.90 * pin.lead) + 1)
+    if len(steps) < 4:
+        return None
+    radius = max(1, math.ceil(0.70 * unit))
+    tracks = (pin.xy - steps[:, None] * axis)[:, None, :] + np.arange(
+        -radius, radius + 1
+    )[None, :, None] * normal
+    xy = np.rint(tracks).astype(int)
+    if (xy < 0).any() or (xy >= contrast.shape[::-1]).any():
+        return None
+    return cap_edge, contrast[xy[:, :, 1], xy[:, :, 0]], unit
+
+
+def select_supply_pose(best, fits, contrast):
+    # A junction dot and transverse bus at the tip can lower the whole-glyph
+    # correlation of the correct T. Reverse only across the same observed bar.
+    current = supply_stem_pixels(best, contrast)
+    if current is None or current[1].max() >= 64:
+        return best
+    direction = best[1].pins[0].direction
+    opposite = fits.get((-direction[0], -direction[1]))
+    if opposite is None or opposite[0] < 0.45:
+        return best
+    other = supply_stem_pixels(opposite, contrast)
+    if other is None or np.linalg.norm(current[0] - other[0]) > 4 * max(
+        current[2], other[2]
+    ):
+        return best
+    # A single straight track must carry ink along the shaft. A nearby label
+    # or a short stroke hitting one sample cannot establish the connection.
+    return opposite if other[1].min(axis=0).max() >= 96 else best
+
+
 def _fit_device(record, contrast, scale, *, body=False):
     """Refine a learned box and its pin pose against the surrounding original PNG pixels."""
     if not scale or "pins" in record:
@@ -132,6 +175,7 @@ def _fit_device(record, contrast, scale, *, body=False):
         and not constrained
         and record["kind"] in {"current-source", "voltage-source"}
     )
+    verify_supply = body and not constrained and record["kind"] == "vdd-port"
     axis_fits = {}
     poses = (
         tuple(distinct_poses(matching_poses(record["kind"], record, body)))
@@ -179,12 +223,14 @@ def _fit_device(record, contrast, scale, *, body=False):
             fit = (score, pose, left + ox, top + oy, fx, fy, pixel_correlation)
             if best is None or score > best[0]:
                 best = fit
-            if verify_axis:
-                axis = pose.rotation % 180
+            if verify_axis or verify_supply:
+                axis = pose.pins[0].direction if verify_supply else pose.rotation % 180
                 if axis not in axis_fits or score > axis_fits[axis][0]:
                     axis_fits[axis] = fit
-    if len(axis_fits) == 2 and best[0] < 0.90:
+    if verify_axis and len(axis_fits) == 2 and best[0] < 0.90:
         best = max(axis_fits.values(), key=lambda fit: source_axis_score(fit, contrast))
+    elif verify_supply and best is not None:
+        best = select_supply_pose(best, axis_fits, contrast)
     if best is None or best[0] < 0.45:
         return device_from_box(record, contrast, body=body), 0.0
     _, pose, x, y, fx, fy, pixel_correlation = best

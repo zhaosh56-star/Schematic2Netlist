@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 from .circuit import extract
+from .supplies import DEFAULT_NETLIST_PROFILE, NETLIST_PROFILES
 
 
 def main():
@@ -49,6 +50,18 @@ def main():
         help="trace electrically supported horizontal and vertical dashed wires (default: on)",
     )
     p.add_argument("--yolo-conf", type=float, default=None)
+    p.add_argument(
+        "--netlist-profile",
+        choices=NETLIST_PROFILES,
+        default=DEFAULT_NETLIST_PROFILE,
+        help="electrical pin conventions for the output (default: %(default)s)",
+    )
+    for kind in ("nmos", "pmos"):
+        p.add_argument(
+            f"--{kind}-bulk-net",
+            metavar="NET",
+            help=f"project supply for a hidden {kind.upper()} body",
+        )
     args = p.parse_args()
     if any(v is not None and not v > 0 for v in (args.scale, args.wire_width)):
         p.error("scale and wire width must be positive")
@@ -84,6 +97,12 @@ def main():
             kinds=args.classes,
             yolo_conf=args.yolo_conf,
             dashed_wires=args.dashed_wires,
+            netlist_profile=args.netlist_profile,
+            bulk_nets={
+                k: n
+                for k, n in (("nmos", args.nmos_bulk_net), ("pmos", args.pmos_bulk_net))
+                if n is not None
+            },
         )
     except (ValueError, OSError, KeyError) as exc:
         p.exit(2, f"Error: {exc}\n")

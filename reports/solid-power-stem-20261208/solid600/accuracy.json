@@ -1,0 +1,104 @@
+{
+ "all": {
+  "count": 600,
+  "strict": {
+   "exact": 517,
+   "device_inventory": 49,
+   "wiring": 34
+  },
+  "visible": {
+   "exact": 525,
+   "device_inventory": 49,
+   "wiring": 26
+  }
+ },
+ "all_explicit": {
+  "count": 150,
+  "strict": {
+   "exact": 114,
+   "device_inventory": 36
+  },
+  "visible": {
+   "exact": 114,
+   "device_inventory": 36
+  }
+ },
+ "three_pin_mos": {
+  "count": 450,
+  "strict": {
+   "exact": 403,
+   "device_inventory": 13,
+   "wiring": 34
+  },
+  "visible": {
+   "exact": 411,
+   "device_inventory": 13,
+   "wiring": 26
+  }
+ },
+ "outside_prior_benchmark": {
+  "count": 489,
+  "strict": {
+   "exact": 409,
+   "device_inventory": 49,
+   "wiring": 31
+  },
+  "visible": {
+   "exact": 414,
+   "device_inventory": 49,
+   "wiring": 26
+  }
+ },
+ "small": {
+  "count": 234,
+  "strict": {
+   "exact": 224,
+   "device_inventory": 7,
+   "wiring": 3
+  },
+  "visible": {
+   "exact": 225,
+   "device_inventory": 7,
+   "wiring": 2
+  }
+ },
+ "medium": {
+  "count": 244,
+  "strict": {
+   "exact": 205,
+   "device_inventory": 30,
+   "wiring": 9
+  },
+  "visible": {
+   "exact": 211,
+   "device_inventory": 30,
+   "wiring": 3
+  }
+ },
+ "large": {
+  "count": 93,
+  "strict": {
+   "wiring": 14,
+   "exact": 69,
+   "device_inventory": 10
+  },
+  "visible": {
+   "wiring": 14,
+   "exact": 69,
+   "device_inventory": 10
+  }
+ },
+ "dense": {
+  "count": 29,
+  "strict": {
+   "exact": 19,
+   "wiring": 8,
+   "device_inventory": 2
+  },
+  "visible": {
+   "exact": 20,
+   "wiring": 7,
+   "device_inventory": 2
+  }
+ }
+}

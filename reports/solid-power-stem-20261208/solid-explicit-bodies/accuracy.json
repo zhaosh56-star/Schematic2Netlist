@@ -1,0 +1,53 @@
+{
+ "all": {
+  "count": 6,
+  "strict": {
+   "exact": 6
+  },
+  "visible": {
+   "exact": 6
+  }
+ },
+ "mixed_mos": {
+  "count": 6,
+  "strict": {
+   "exact": 6
+  },
+  "visible": {
+   "exact": 6
+  }
+ },
+ "outside_prior_benchmark": {
+  "count": 6,
+  "strict": {
+   "exact": 6
+  },
+  "visible": {
+   "exact": 6
+  }
+ },
+ "small": {
+  "count": 0,
+  "strict": {},
+  "visible": {}
+ },
+ "medium": {
+  "count": 6,
+  "strict": {
+   "exact": 6
+  },
+  "visible": {
+   "exact": 6
+  }
+ },
+ "large": {
+  "count": 0,
+  "strict": {},
+  "visible": {}
+ },
+ "dense": {
+  "count": 0,
+  "strict": {},
+  "visible": {}
+ }
+}

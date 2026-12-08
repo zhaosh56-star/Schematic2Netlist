@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import cv2
 import numpy as np
 
 from schematic2netlist.symbols import catalog
@@ -18,6 +19,37 @@ from schematic2netlist.yolo import (
 
 
 class TiledDetectorTests(unittest.TestCase):
+    def test_supply_terminal_follows_the_stem_to_a_dotted_bus(self):
+        ink = np.zeros((192, 192), np.uint8)
+        ink[50:55, 80:112] = 255  # thick cap of the T
+        ink[54:84, 95:97] = 255
+        cv2.line(ink, (17, 83), (175, 83), 255, 2)
+        cv2.circle(ink, (96, 83), 5, 255, -1)
+        body = np.zeros_like(ink)
+        body[50:61, 79:113] = 1
+        tip = (96, 83)
+        for turns, direction in enumerate(((0, 1), (1, 0), (0, -1), (-1, 0))):
+            with self.subTest(direction=direction):
+                yy, xx = np.rot90(body, turns).nonzero()
+                box = [xx.min(), yy.min(), xx.max() + 1, yy.max() + 1]
+                record = {"kind": "vdd-port", "bbox": box, "score": 0.92}
+                device = align_device(
+                    record, np.rot90(ink, turns).copy(), 1.64, body=True
+                )
+                self.assertEqual(device.pins[0].direction, direction)
+                self.assertLess(np.linalg.norm(np.subtract(device.pins[0].xy, tip)), 2)
+            tip = (tip[1], ink.shape[1] - 1 - tip[0])
+
+        record = {"kind": "vdd-port", "bbox": [79, 50, 113, 61]}
+        supplied = align_device(
+            {**record, "rotation": 180, "mirror_x": False}, ink, 1.64, body=True
+        )
+        self.assertEqual(supplied.pins[0].direction, (0, -1))
+        # Ink on both sides cannot independently disambiguate the terminal.
+        ink[22:50, 95:97] = 255
+        ambiguous = align_device(record, ink, 1.64, body=True)
+        self.assertEqual(ambiguous.pins[0].direction, (0, -1))
+
     def test_body_box_recovers_leads_of_rotated_capacitor_and_both_coils(self):
         for style, rotation, mirrored in (
             ("capacitor", 90, True),
