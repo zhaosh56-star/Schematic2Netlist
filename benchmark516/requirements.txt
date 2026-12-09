@@ -1,0 +1,6 @@
+# CPU-only dependencies for the shared SPICE scorer. The HTTP client uses Python's standard library.
+igraph==0.11.9
+networkx>=3.2,<4
+numpy>=1.26,<3
+scipy>=1.11,<2
+opencv-contrib-python-headless>=4.10,<6

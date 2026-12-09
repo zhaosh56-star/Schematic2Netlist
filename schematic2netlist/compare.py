@@ -25,7 +25,10 @@ def _model(token):
 
 
 def reference_devices(path, subckt=None):
-    raw = Path(path).read_text("utf-8-sig")
+    return reference_devices_text(Path(path).read_text("utf-8-sig"), subckt)
+
+
+def reference_devices_text(raw, subckt=None):
     raw = re.sub(r"\r?\n\s*\+\s*", " ", raw)
     lines = [line.split("$")[0].strip() for line in raw.splitlines()]
     blocks = [line.split()[1] for line in lines if line.lower().startswith(".subckt ")]

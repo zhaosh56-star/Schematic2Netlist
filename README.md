@@ -2,6 +2,10 @@
 
 从一张 Analog Canvas 风格的 PNG 原理图提取器件和引脚之间的物理连接，输出结构 SPICE 网表。仓库包含 14 类 YOLO11n 权重、推理配置、旋转与镜像引脚模板，以及用来核对两份网表的图同构工具。
 
+## 516 张 PNG 的大模型与 YOLO 对比
+
+下载 516 张测试图和同版本的官方 Abstract 网表，把视觉大模型接入同一批 PNG，即可得到两种算法的逐图对比。仓库附有现有 YOLO 流程实际生成的 516 份网表，按完整连接关系评分为 **500/516（96.90%）**。[数据包](datasets/analog_canvas_wired_abstract_yolo14_devices.zip) · [Linux 服务器运行步骤、识图客户端与评分脚本](benchmark516/README.md)
+
 | 输入 PNG | 从 PNG 识别的器件、引脚和导线 |
 | --- | --- |
 | ![Analog Canvas 电路 dmwa7gqwqr](reports/solid-power-stem-20261208/dmwa7gqwqr/input.png) | ![顶部四个 PMOS 的源极接在同一条 VDD 母线上](reports/solid-power-stem-20261208/dmwa7gqwqr/after.png) |
